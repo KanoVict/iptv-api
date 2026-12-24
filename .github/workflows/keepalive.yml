@@ -3,7 +3,8 @@ name: Keep scheduled workflow enabled
 # 公开仓库连续 60 天无提交会被 GitHub 自动停用 schedule；每 15~16 天提交一次时间戳保活。
 on:
   schedule:
-    - cron: '17 3 1,16 * * *'
+    - cron: '17 3 1 * *'
+    - cron: '17 3 16 * *'
   workflow_dispatch:
 
 permissions:
