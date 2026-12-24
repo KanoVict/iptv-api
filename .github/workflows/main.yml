@@ -10,6 +10,9 @@ name: Generate playlist manually
 
 on:
   workflow_dispatch:
+  schedule:
+    # UTC 22/04/10/16 点 = 北京时间 06:00/12:00/18:00/02:00
+    - cron: '0 22,4,10,16 * * *'
 
 permissions:
   contents: read
@@ -118,6 +121,9 @@ jobs:
             --pages-destination pages-site \
             --pages-base-url "${{ steps.generate.outputs.pages_base_url }}"
           echo "final_file=$final_file" >> "$GITHUB_OUTPUT"
+
+      - name: Build TVBox subscription
+        run: pipenv run python scripts/build_tvbox.py pages-site/tvbox.json
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v4
