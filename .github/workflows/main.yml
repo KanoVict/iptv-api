@@ -12,7 +12,8 @@ on:
   workflow_dispatch:
   schedule:
     # UTC 22/10 点 = 北京时间 06:00/18:00（每次实际执行再随机延迟 0~90 分钟）
-    - cron: '0 22,10 * * *'
+    - cron: '0 22 * * *'
+    - cron: '0 10 * * *'
 
 permissions:
   contents: read
