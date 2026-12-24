@@ -11,8 +11,8 @@ name: Generate playlist manually
 on:
   workflow_dispatch:
   schedule:
-    # UTC 22/04/10/16 点 = 北京时间 06:00/12:00/18:00/02:00
-    - cron: '0 22,4,10,16 * * *'
+    # UTC 22/10 点 = 北京时间 06:00/18:00（每次实际执行再随机延迟 0~90 分钟）
+    - cron: '0 22,10 * * *'
 
 permissions:
   contents: read
@@ -22,7 +22,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      should_run: ${{ steps.scan.outputs.should_run }}
+      fingerprint: ${{ steps.scan.outputs.fingerprint }}
+      today: ${{ steps.scan.outputs.today }}
+    steps:
+      - name: Random delay for scheduled runs
+        if: github.event_name == 'schedule'
+        run: |
+          delay=$((RANDOM % 5400))
+          echo "Scheduled run jitter: ${delay}s"
+          sleep "$delay"
+
+      - name: Checkout source and configuration
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Restore upstream scan state
+        uses: actions/cache/restore@v4
+        with:
+          path: .upstream-state
+          key: upstream-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: upstream-state-v1-
+
+      - name: Scan upstream sources
+        id: scan
+        run: python3 scripts/check_upstream.py --state .upstream-state/state.json
+
   generate:
+    needs: check
+    if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -209,6 +242,18 @@ jobs:
             echo
             echo "Generated from \`${{ steps.assets.outputs.final_file }}\` without creating a Git commit."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record successful upstream scan
+        env:
+          FINGERPRINT: ${{ needs.check.outputs.fingerprint }}
+          TODAY: ${{ needs.check.outputs.today }}
+        run: python3 scripts/check_upstream.py --state .upstream-state/state.json --save
+
+      - name: Save upstream scan state
+        uses: actions/cache/save@v4
+        with:
+          path: .upstream-state
+          key: upstream-state-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
   deploy-pages:
     needs: [generate, publish-release]
